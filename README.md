@@ -160,10 +160,11 @@ make clean
 ## Repository layout
 
 ```
-source/            C source: main.c (libctru front end), ui.c (desktop, windows,
-                   Start menu, taskbar, wallpapers, settings), apps.c (File
-                   Manager, Notepad, Settings, About, Shut Down), draw.c/.h
-                   (clipped framebuffer drawing, 8x8 font from font8.h)
+source/            C source: main.c (libctru front end), ui.c (settings,
+                   wallpapers, icons, Start menu), desktop.c (taskbar, window
+                   manager, input routing, rendering), apps.c (File Manager,
+                   Notepad, Settings, About, Shut Down), draw.c/.h (clipped
+                   framebuffer drawing, 8x8 font from font8.h)
 tools/             preview.c (host harness), gen_gfx.py, compose_shots.py,
                    backup_sd.ps1, backup_sd.sh, sd_storage_report.py
 gfx/               icon48.png, banner256.png, banner.wav
