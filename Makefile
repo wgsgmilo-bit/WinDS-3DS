@@ -22,7 +22,7 @@ CFLAGS  := -g -O2 -Wall -Wextra $(ARCH) -I$(SRC) -I$(DEVKITPRO)/libctru/include
 LDFLAGS := -g $(ARCH) -specs=3dsx.specs -L$(DEVKITPRO)/libctru/lib
 LIBS    := -lctru -lm
 
-SOURCES := $(SRC)/main.c $(SRC)/ui.c $(SRC)/apps.c $(SRC)/draw.c
+SOURCES := $(SRC)/main.c $(SRC)/ui.c $(SRC)/desktop.c $(SRC)/apps.c $(SRC)/draw.c
 OBJECTS := $(patsubst $(SRC)/%.c,$(BUILD)/%.o,$(SOURCES))
 ELF     := $(BUILD)/$(TARGET).elf
 ICON    := gfx/icon48.png
@@ -64,7 +64,7 @@ cia-tools:
 	  (test -x bannertool || (curl -fsSL -o bannertool.zip https://github.com/Epicpkmn11/bannertool/releases/download/v1.2.2/bannertool.zip && unzip -o -q bannertool.zip -d bannertool_x && cp bannertool_x/linux-x86_64/bannertool bannertool && chmod +x bannertool))
 
 preview: | $(BUILD)
-	gcc -O2 -Wall -Wextra -DWINDS_ROOT='"/tmp/winds_demo/"' -DWINDS_CONFIG_DIR='"/tmp/winds_demo/3ds/WinDS"' -I$(SRC) -o $(BUILD)/preview tools/preview.c $(SRC)/ui.c $(SRC)/apps.c $(SRC)/draw.c -lm
+	gcc -O2 -Wall -Wextra -DWINDS_ROOT='"/tmp/winds_demo/"' -DWINDS_CONFIG_DIR='"/tmp/winds_demo/3ds/WinDS"' -I$(SRC) -o $(BUILD)/preview tools/preview.c $(SRC)/ui.c $(SRC)/desktop.c $(SRC)/apps.c $(SRC)/draw.c -lm
 	mkdir -p $(BUILD)/shots
 	./$(BUILD)/preview $(BUILD)/shots
 

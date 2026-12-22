@@ -121,6 +121,13 @@ void desktop_mark_dirty(Desktop *d);
 void settings_save(Desktop *d);
 void settings_apply(Desktop *d);
 void theme_colors(const Desktop *d, uint16_t *top, uint16_t *bot, uint16_t *hi);
+void settings_load(Settings *s);
+int icon_at(Desktop *d, int x, int y);
+int start_item_at(Desktop *d, int x, int y);
+void start_activate(Desktop *d, int idx);
+void draw_icons(Desktop *d, Canvas *c, uint16_t hi);
+void draw_start_menu(Desktop *d, Canvas *c, uint16_t top, uint16_t bot, uint16_t hi);
+void ui_wallpaper_render(Desktop *d, Canvas *c);
 
 /* Shared retro widgets (ui.c) */
 void ui_bevel(Canvas *c, int x, int y, int w, int h, int sunken);
