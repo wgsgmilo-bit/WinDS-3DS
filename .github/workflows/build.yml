@@ -1,0 +1,116 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: winds95-build-release
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # devkitPro's apt repo blocks datacenter IPs, so use the official image.
+      # makerom 0.18.4 is used because newer versions need a newer glibc.
+      - name: build inside the devkitARM image
+        run: |
+          set -o pipefail
+          docker run --rm -v "$PWD:/work" -w /work \
+            -e DEVKITPRO=/opt/devkitpro \
+            -e DEVKITARM=/opt/devkitpro/devkitARM \
+            devkitpro/devkitarm:latest bash -ec '
+            apt-get update -qq
+            apt-get install -y -qq make python3-pip
+            pip install --break-system-packages pillow qrcode
+            curl -sSL -o /tmp/makerom.zip https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.18.4/makerom-v0.18.4-ubuntu_x86_64.zip
+            unzip -o -q /tmp/makerom.zip -d /opt/makerom
+            chmod +x /opt/makerom/makerom
+            git clone --depth 1 https://github.com/carstene1ns/3ds-bannertool /tmp/bt
+            cmake -S /tmp/bt -B /tmp/bt/build -DCMAKE_BUILD_TYPE=Release > /dev/null
+            cmake --build /tmp/bt/build -j2
+            export PATH=/opt/devkitpro/devkitARM/bin:/opt/devkitpro/tools/bin:/opt/makerom:/tmp/bt/build:$PATH
+            python3 tools/gen_gfx.py
+            make MAKEROM=/opt/makerom/makerom BANNERTOOL=/tmp/bt/build/bannertool all
+            ls -la WinDS.cia WinDS.3dsx WinDS.smdh
+          '
+          sudo chown -R "$USER":"$USER" .
+
+      # Runs the 30 desktop logic checks and renders the screenshots from the
+      # same C code with gcc. Fails the build if a check fails.
+      - name: desktop logic checks and screenshots
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow
+          make preview
+          python3 tools/compose_shots.py build/shots docs/screenshots
+
+      # Puts the generated PNG/WAV files (icon, banner, QR codes, screenshots)
+      # into the repository so the README images work. A push made with
+      # GITHUB_TOKEN does not start another workflow run.
+      - name: commit generated assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gfx docs/qr-cia.png docs/qr-3dsx.png docs/screenshots
+          if ! git diff --cached --quiet; then
+            git commit -m "Update generated assets (icon, banner, QR codes, screenshots) [skip ci]"
+            git push
+          fi
+
+      - name: prepare release files
+        run: |
+          mkdir -p dist
+          cp WinDS.cia WinDS.3dsx WinDS.smdh dist/
+          cp docs/qr-cia.png dist/qr-cia.png
+          cp docs/qr-3dsx.png dist/qr-3dsx.png
+          cd dist
+          sha256sum WinDS.cia WinDS.3dsx WinDS.smdh qr-cia.png qr-3dsx.png > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: attach builds to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: WinDS 95 v1.0.0
+          target_commitish: main
+          body: |
+            A retro Windows 95/98-style desktop for the Nintendo 3DS: wallpapers,
+            Start menu, taskbar, desktop icons, a read-only file manager and
+            Notepad, settings and window management. Works with the touchscreen
+            and the buttons.
+
+            Install with FBI:
+            1. Open FBI, then Remote Install -> Scan QR Code.
+            2. Scan `docs/qr-cia.png` from the GitHub repo, or type:
+               https://github.com/wgsgmilo-bit/WinDS-3DS/releases/latest/download/WinDS.cia
+            3. Confirm the install. The HOME Menu shows "WinDS 95".
+
+            Files:
+            - `WinDS.cia`: FBI installable package (about 0.3 MB).
+            - `WinDS.3dsx`: Homebrew Launcher build (copy to `sdmc:/3ds/WinDS/`).
+            - `WinDS.smdh`: icon and title metadata.
+            - `qr-cia.png`, `qr-3dsx.png`: QR codes for the two files.
+            - `SHA256SUMS.txt`: checksums.
+
+            Safety:
+            - File Manager and Notepad are read-only. No delete, rename or write.
+            - The only file WinDS writes is `sdmc:/3ds/WinDS/settings.cfg`.
+            - No network use, no firmware changes, no save file changes.
+            - Make a verified SD card backup before you install (see docs/BACKUP.md).
+
+            Status:
+            - Build: compiled for ARM11 (devkitARM + libctru).
+            - Logic checks: 30/30 pass in the PC preview (`make preview`).
+            - Not tested on a real Nintendo 3DS yet. Touch, buttons, screen output
+              and sound still need a hardware check.
+
+            The build is unsigned. Use CFW that allows unsigned titles, such as Luma3DS.
+          fail_on_unmatched_files: true
+          files: dist/*
